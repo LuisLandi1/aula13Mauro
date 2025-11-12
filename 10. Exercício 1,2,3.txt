@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+
+void main() {
+  runApp(const MainApp());
+}
+
+class Localizacao {
+  double? latitude;
+  double? longitude;
+
+  Future<void> pegaLocalizacaoAtual() async {
+    LocationPermission permissao = await Geolocator.checkPermission();
+
+    if (permissao == LocationPermission.denied) {
+      permissao = await Geolocator.requestPermission();
+      if (permissao == LocationPermission.denied) {
+        throw Exception('Permissão de localização negada');
+      }
+    }
+
+    if (permissao == LocationPermission.deniedForever) {
+      throw Exception('Permissão de localização negada permanentemente');
+    }
+
+    Position posicao = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
+
+    latitude = posicao.latitude;
+    longitude = posicao.longitude;
+  }
+}
+
+class MainApp extends StatefulWidget {
+  const MainApp({super.key});
+
+  @override
+  State<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends State<MainApp> {
+  final Localizacao localizacao = Localizacao();
+  String latitude = '?';
+  String longitude = '?';
+
+  @override
+  void initState() {
+    super.initState();
+    atualizarLocalizacao();
+  }
+
+  void atualizarLocalizacao() async {
+    try {
+      await localizacao.pegaLocalizacaoAtual();
+      setState(() {
+        latitude = localizacao.latitude?.toStringAsFixed(5) ?? '?';
+        longitude = localizacao.longitude?.toStringAsFixed(5) ?? '?';
+      });
+    } catch (e) {
+      setState(() {
+        latitude = 'Erro';
+        longitude = 'Erro';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Localização Atual')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Busca Local'),
+              const SizedBox(height: 20),
+              Text('Latitude: $latitude'),
+              Text('Longitude: $longitude'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

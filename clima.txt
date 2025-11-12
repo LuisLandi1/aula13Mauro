@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+void main() {
+  runApp(const WeatherApp());
+}
+
+class Localizacao {
+  double? latitude;
+  double? longitude;
+
+  Future<void> pegaLocalizacaoAtual() async {
+    LocationPermission permissao = await Geolocator.checkPermission();
+
+    if (permissao == LocationPermission.denied) {
+      permissao = await Geolocator.requestPermission();
+      if (permissao == LocationPermission.denied) {
+        throw Exception('Permissão de localização negada');
+      }
+    }
+
+    if (permissao == LocationPermission.deniedForever) {
+      throw Exception('Permissão de localização negada permanentemente');
+    }
+
+    Position posicao = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
+
+    latitude = posicao.latitude;
+    longitude = posicao.longitude;
+  }
+}
+
+class WeatherApp extends StatefulWidget {
+  const WeatherApp({super.key});
+
+  @override
+  State<WeatherApp> createState() => _WeatherAppState();
+}
+
+class _WeatherAppState extends State<WeatherApp> {
+  final Localizacao localizacao = Localizacao();
+  String temperatura = '...';
+  String umidade = '...';
+  String vento = '...';
+
+  @override
+  void initState() {
+    super.initState();
+    carregarClima();
+  }
+
+  Future<void> carregarClima() async {
+    try {
+      await localizacao.pegaLocalizacaoAtual();
+
+      final lat = localizacao.latitude;
+      final lon = localizacao.longitude;
+
+      const String apiKey = 'SUA_API_KEY_AQUI'; // substitua pela sua chave
+      final String url =
+          'https://api.openweathermap.org/data/2.5/weather?lat=$lat&lon=$lon&appid=$apiKey&units=metric&lang=pt_br';
+
+      final resposta = await http.get(Uri.parse(url));
+
+      if (resposta.statusCode == 200) {
+        final dados = json.decode(resposta.body);
+        setState(() {
+          temperatura = '${dados["main"]["temp"]} °C';
+          umidade = '${dados["main"]["humidity"]} %';
+          vento = '${dados["wind"]["speed"]} m/s';
+        });
+      } else {
+        setState(() {
+          temperatura = 'Erro ao buscar dados';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        temperatura = 'Erro: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Clima Atual')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('Temperatura: $temperatura'),
+              Text('Umidade: $umidade'),
+              Text('Velocidade do vento: $vento'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
